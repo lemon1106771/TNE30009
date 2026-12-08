@@ -1,0 +1,388 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+\setlist{itemsep=0.2em, topsep=0.3em}
+\titleformat{\section}{\Large\bfseries\color{red!55!black}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.8em}{}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\begin{document}
+
+% =====================================================================
+\begin{titlepage}
+\centering
+\vspace*{0.5cm}
+\includegraphics[width=6cm]{swinburne_logo.png}\par
+\vspace{1.5cm}
+{\Large TNE30009 Network Security and Resilience\par}
+\vspace{1cm}
+{\Huge\bfseries Portfolio Report\par}
+\vspace{1.5cm}
+{\Large Le Thanh Hoang Minh\par}
+{\large Student ID: 106216845\par}
+\vspace{1cm}
+{\large Semester September 2026\par}
+{\large Swinburne University of Technology Vietnam\par}
+\vfill
+{\large Six laboratory reports, a case study and a research report\par}
+\vspace{2cm}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{Introduction}
+
+This portfolio collects the work I completed for TNE30009 Network
+Security and Resilience in Semester September 2026. It contains six
+laboratory reports, a case study and a research report. Together they
+cover the threats to networks and how they are detected, the protocols
+that protect traffic and identities, and the cryptography underneath
+those protocols.
+
+This document is a guide to the portfolio rather than a replacement for
+it. For each item it states what was done, what was found and what I
+learnt, and it shows how the items together meet the unit learning
+outcomes. The full reports, with their screenshots, diagrams and
+references, are in the repository that accompanies this document.
+
+\subsection{Contents of the Repository}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l L@{}}
+\toprule
+Location & Contents \\
+\midrule
+Main folder & This portfolio report, the case study, the research report
+and the repository's read-me file \\
+Labs folder & Lab 1 to Lab 6, one PDF report for each laboratory session \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Portfolio Checklist}
+
+Table~\ref{tab:checklist} lists every portfolio item. The unit outline
+assesses Labs 1, 2 and 4 by a quiz at the end of the session, and
+requires written reports for Labs 3, 5 and 6. I wrote a full report for
+all six labs, so that every session is documented in the same way.
+
+\begin{table}[H]
+\centering
+\caption{Portfolio items}
+\label{tab:checklist}
+\begin{tabularx}{\textwidth}{@{}l L l@{}}
+\toprule
+Item & Topic & Evidence \\
+\midrule
+Lab 1 & Tunnelling telnet over HTTP & Lab 1 report (5 pages) \\
+Lab 2 & Port scanning and intrusion detection & Lab 2 report (7 pages) \\
+Lab 3 & Virtual private networks (OpenVPN) & Lab 3 report (6 pages) \\
+Lab 4 & Public key authentication with SSH & Lab 4 report (5 pages) \\
+Lab 5 & Breaking weak RSA keys & Lab 5 report (4 pages) \\
+Lab 6 & Breaking a block cipher in CBC mode & Lab 6 report (4 pages) \\
+Case study & Securing a LoRa emergency location network for underground
+mines & Case study (5 pages) \\
+Research report & BGP fragility and the limits of partial deployment &
+Research report (5 pages) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Laboratory Work}
+
+Labs 1 to 4 were carried out on two Kali Linux virtual machines in
+VMware, with Wireshark used in every lab to check what actually crossed
+the network. Labs 5 and 6 were carried out in MATLAB. Each lab report
+follows the same structure: an introduction to the topic, the method,
+the results with screenshots, observations, and answers to the lab
+sheet's questions.
+
+\subsection{Lab 1: Tunnelling Telnet over HTTP}
+
+\textbf{What I did.} I hid a telnet session inside HTTP traffic with the
+GNU httptunnel programs. On the server, hts listened on TCP port 80 and
+passed everything to the telnet server on port 23. On the client, htc
+accepted telnet connections on local port 2323 and carried them to the
+server over port 80. I logged in through the tunnel and captured the
+traffic with Wireshark.
+
+\textbf{What I found.} Wireshark showed no telnet packets at all. Each
+tunnel connection opened with an ordinary-looking request for
+/index.html, and everything after it appeared as TCP on port 80 because
+the server's reply announced a 102,400-byte body. However, the tunnel
+encrypts nothing, so Follow TCP Stream revealed the login prompt, the
+username and the server's replies in plain text. The tunnel also sent a
+one-byte keep-alive about every five seconds, a regular pattern unlike
+real web browsing.
+
+\textbf{What I learnt.} Tunnelling hides which protocol is in use, not
+what is being sent. A firewall that filters by port number can be
+bypassed this way, so a security policy needs inspection of the traffic
+itself, not only port rules.
+
+\subsection{Lab 2: Port Scanning and Intrusion Detection}
+
+\textbf{What I did.} I ran the Snort 3 intrusion detection system on one
+machine and attacked it from the other. I added a rule that alerts on
+every ICMP packet, ran an nmap scan with OS and version detection, and
+then repeated the telnet-over-HTTP tunnel from Lab~1 while Snort was
+watching.
+
+\textbf{What I found.} Snort reported every ping (two alerts per ping,
+one for the request and one for the reply). nmap found ports 22, 23 and
+80 open in 0.6 seconds, and Snort reported the scan as a TCP portscan,
+but only after I enabled its built-in rules, which were switched off in
+the default configuration. The tunnelled telnet login raised no alert
+at all, while harmless traffic from other devices on the network (ARP,
+mDNS and DHCP) did.
+
+\textbf{What I learnt.} A signature-based IDS detects noisy, well-known
+attacks well but misses anything its rules do not describe. It also
+produces false positives, and a detection that is switched off in the
+configuration gives no warning that it is off.
+
+\subsection{Lab 3: Virtual Private Networks}
+
+\textbf{What I did.} I built an OpenVPN tunnel between the two machines
+with a shared secret key, which I copied to the second machine over SSH
+with scp. I then compared ping and telnet traffic captured on the tunnel
+interface (tun1) with the same traffic on the real network interface
+(eth0).
+
+\textbf{What I found.} On tun1 every packet was readable. On eth0 the
+same traffic appeared only as encrypted UDP packets on port 1194
+between the real addresses, and an 84-byte ping became a 174-byte
+packet once OpenVPN added its headers, HMAC, IV and padding. The lab
+sheet's commands no longer work with OpenVPN 2.7: Blowfish has been
+removed, so I used AES-256-CBC, and shared-key mode is only allowed
+with an explicit option because it never changes its key.
+
+\textbf{What I learnt.} A VPN protects data only between the two ends of
+the tunnel; the data is readable again on each machine. Shared-key VPNs
+also face the key distribution problem: the two machines need a secure
+channel before they can build their secure channel.
+
+\subsection{Lab 4: Public Key Authentication with SSH}
+
+\textbf{What I did.} I generated a 3072-bit RSA key pair on the client,
+installed the public key on the server with ssh-copy-id, and logged in
+over SSH while Wireshark captured the session.
+
+\textbf{What I found.} The client's verbose output showed the server
+accepting the key and the login completing using public key
+authentication, with no password prompt. Wireshark showed the TCP
+handshake, the SSH version exchange, the key exchange (a hybrid of
+elliptic-curve Diffie-Hellman and the post-quantum ML-KEM algorithm)
+and the switch to encryption. The authentication messages themselves
+were not visible because they are sent after encryption starts. When I
+connected to a machine that did not hold my public key, the login fell
+back to a password.
+
+\textbf{What I learnt.} Possession of a private key can prove identity
+without any secret crossing the network, and a stolen server-side copy
+of the public key is useless to an attacker. The weak points move to
+protecting the private key and to the moment the key is first
+installed. I also learnt to check the host name before running
+commands: my first attempt ran on the wrong machine because a session
+from Lab~2 was still open.
+
+\subsection{Lab 5: Breaking Weak RSA Keys}
+
+\textbf{What I did.} I was given two ciphertexts and the RSA public keys
+that produced them. In MATLAB I factored each modulus, rebuilt the
+totient and searched for the private exponent, then decrypted the
+messages.
+
+\textbf{What I found.} Both keys broke instantly. The moduli 2407 and
+7663 factored into 29 $\times$ 83 and 79 $\times$ 97, giving private exponents 1289
+and 3113. The messages formed a quote from Whitfield Diffie about the
+National Security Agency's early attempts to suppress public
+cryptography research. Because each character was encrypted on its own
+without padding, the same letter always produced the same number, and
+the frequency of the ciphertext values matched English letter
+frequency.
+
+\textbf{What I learnt.} The RSA algorithm is public; its security rests
+entirely on the modulus being too large to factor. RSA must also be
+used correctly, because encrypting single characters without random
+padding turns it into a substitution cipher.
+
+\subsection{Lab 6: Breaking a Block Cipher in CBC Mode}
+
+\textbf{What I did.} I attacked a simplified AES-style block cipher (a
+row shift and a key XOR) used in cipher block chaining mode. I tried all
+63 possible six-bit keys on the first block, scored each result by how
+many common English letters it contained, and then undid the chaining
+by XORing each ciphertext block with the one before it.
+
+\textbf{What I found.} Only key 10 produced English. The seven blocks
+decrypted to Bruce Schneier's remark that anyone can invent a security
+system so clever that they cannot think of how to break it. Decrypting
+without undoing the chaining left every block after the first
+unreadable. I also found that a single known plaintext character
+reveals the key, because every value is XORed with the same key.
+
+\textbf{What I learnt.} A cipher's strength comes from the size of its
+key and the quality of its mixing, not from the number of steps it has.
+CBC mode hides repeated patterns, but it adds no secret of its own.
+
+% =====================================================================
+\section{Case Study}
+
+\textbf{Title:} Securing a LoRa-Based Emergency Location Network for
+Underground Mines: Risk Analysis, Policy and Implementation.
+
+The case study examined a prototype LoRa sensor network for locating
+people in an underground mine after normal communications fail. The
+system has no built-in security, is not IP-based, and reaches the
+surface through a gateway. I ranked the risks of deploying it using a
+simulated Delphi panel. The highest-ranked risks were failure of the
+relay chain, radio jamming, an attacker pivoting through the gateway
+into the mine's operational technology network, and forged messages.
+
+From these risks I derived five security policies and evaluated
+competing technologies for each. The recommendations were:
+\begin{itemize}
+\item two-layer AES-128-CCM authentication of every message, with
+  anti-replay counters;
+\item overlapping relays with authenticated heartbeats, so a broken link
+  is noticed and routed around;
+\item a protocol-breaking headend behind a one-way gateway as the only
+  connection to the surface;
+\item in-house management of per-device keys;
+\item monitoring and incident response, rehearsed in emergency drills.
+\end{itemize}
+
+The case study drew directly on the lab work. The authentication and
+key management recommendations build on Labs 3 to 6, and the gateway
+design reflects what Labs 1 and 2 showed about traffic that crosses a
+boundary unseen.
+
+% =====================================================================
+\section{Research Report}
+
+\textbf{Title:} Securing What You Do Not Control: BGP Fragility and the
+Limits of Partial Deployment.
+
+The research report reviewed why the Border Gateway Protocol, which
+connects the more than 75,000 autonomous systems of the Internet, is
+fragile. BGP accepts routing announcements without checking them,
+cannot enforce the commercial conventions that keep routing stable,
+converges slowly and runs on brittle software. I assessed each proposed
+defence against two questions: does it protect a network when only some
+networks deploy it, and does its cost fall on the network it protects?
+
+Route origin validation passes both tests and now covers more than half
+of all routes, whereas path validation with BGPsec passes neither and is
+not deployed. The review also found that success moves the problem
+rather than removing it. Origin validation pushes attackers towards
+forged-origin hijacks and makes routing depend on a new infrastructure
+that can itself fail, while route leaks and routing instability remain
+largely unaddressed. ASPA, RPKI hardening and contractual requirements
+share the properties that made origin validation succeed, so they are
+the proposals most likely to be adopted.
+
+% =====================================================================
+\section{Coverage of the Unit Learning Outcomes}
+
+Table~\ref{tab:ulo} shows where each unit learning outcome is
+demonstrated in the portfolio.
+
+\begin{table}[H]
+\centering
+\caption{Unit learning outcomes and the portfolio items that address
+them}
+\label{tab:ulo}
+\begin{tabularx}{\textwidth}{@{}p{6.2cm} L@{}}
+\toprule
+Learning outcome & Where it is demonstrated \\
+\midrule
+1. Describe the threats to network security and their defences &
+Labs 1 and 2 (tunnelling, port scanning, IDS); case study risk
+analysis; research report \\
+2. Formulate an organisational security policy & Case study (five
+policies); Labs 1 to 3 (policy implications of tunnelling, scanning and
+VPNs) \\
+3. Plan the implementation of security using firewalls, VPNs, IDS and
+authentication systems & Labs 2, 3 and 4; case study implementation
+section \\
+4. Conduct encryption of simple messages using public key and secret
+key techniques & Labs 5 (RSA) and 6 (block cipher in CBC mode) \\
+5. Describe techniques used in dealing with denial of service attacks &
+Case study (jamming and relay-chain failure); research report (routing
+instability and outages) \\
+6. Describe the operation of the major security protocols & Labs 3
+(OpenVPN) and 4 (SSH); research report (BGP, RPKI, BGPsec) \\
+7. Describe the security issues relating to wireless technologies & Case
+study (LoRa radio network) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =====================================================================
+\section{Reflection}
+
+Looking across the portfolio, three lessons stand out.
+
+\textbf{What the network sees is not what the user sees.} In almost
+every lab I compared two views of the same traffic. The telnet session
+in Lab~1 was readable but labelled as web traffic. The ping in Lab~3 was
+readable on the tunnel interface but not on the wire. The SSH login in
+Lab~4 showed its key exchange but hid its authentication. Capturing
+traffic in the right place, and knowing which layer is protecting it,
+turned out to be the most useful practical skill in the unit.
+
+\textbf{Security depends on keys and configuration, not on
+complexity.} Labs 5 and 6 broke ciphers that looked complicated, simply
+because the keys were small. Lab~3 showed OpenVPN refusing outdated
+settings unless explicitly forced, and Lab~2 showed an IDS whose
+port-scan detection was quietly switched off. In each case, the
+strength of the system came down to a key length or a single
+configuration line.
+
+\textbf{Detection and prevention each have limits.} Snort missed a
+tunnel that a single custom rule would have caught. A VPN stopped
+eavesdropping on the network but not at the endpoints. Origin
+validation in BGP solved one problem and created another. This is why
+the case study recommends several layers (authentication, redundancy, a
+guarded boundary, key management and monitoring) rather than relying on
+any one of them.
+
+The labs also taught me practical habits. Commands in the lab sheets
+were sometimes out of date for current software, such as Snort 3 and
+OpenVPN 2.7, and adapting them meant reading what the tools reported
+rather than following steps blindly. My mistakes were also instructive:
+running commands on the wrong machine in Lab~4, and forgetting to change
+the public key in Lab~5, both showed clearly how the systems behave when
+something is wrong.
+
+% =====================================================================
+\section{Conclusion}
+
+This portfolio documents six laboratory sessions, a case study and a
+research report. The labs moved from attacking and detecting (tunnels,
+scans and an IDS) to protecting (VPNs and SSH) and to the cryptography
+that underpins both (RSA and block ciphers). The case study applied
+these ideas to a real system with safety-critical requirements, and the
+research report examined why securing a shared Internet protocol is
+hard when no single network controls it. Together they address all
+seven unit learning outcomes.
+
+\end{document}
